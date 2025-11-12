@@ -14,6 +14,18 @@ import { NotificationService } from '../../core/infrastructure/services/notifica
   imports: [CommonModule, FormsModule],
   template: `
     <div class="container">
+      <!-- Notificación en el navegador -->
+      <div class="browser-notification" *ngIf="browserNotification" [@slideDown]>
+        <div class="notification-content">
+          <div class="notification-icon">🔔</div>
+          <div class="notification-text">
+            <h4>{{ browserNotification.title }}</h4>
+            <p *ngIf="browserNotification.body">{{ browserNotification.body }}</p>
+          </div>
+          <button (click)="closeBrowserNotification()" class="btn-close">✕</button>
+        </div>
+      </div>
+
       <header class="header">
         <h1>📋 Mis Recordatorios</h1>
         <button 
@@ -114,6 +126,81 @@ import { NotificationService } from '../../core/infrastructure/services/notifica
       margin: 0 auto;
       padding: 20px;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      position: relative;
+    }
+
+    .browser-notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 1000;
+      max-width: 400px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      animation: slideInRight 0.3s ease;
+    }
+
+    @keyframes slideInRight {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .notification-content {
+      display: flex;
+      align-items: flex-start;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .notification-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    .notification-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .notification-text h4 {
+      margin: 0 0 4px 0;
+      font-size: 16px;
+      color: #1a1a1a;
+      font-weight: 600;
+    }
+
+    .notification-text p {
+      margin: 0;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .btn-close {
+      background: none;
+      border: none;
+      font-size: 20px;
+      color: #999;
+      cursor: pointer;
+      padding: 0;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    .btn-close:hover {
+      background: #f0f0f0;
+      color: #333;
     }
 
     .header {
@@ -337,6 +424,14 @@ import { NotificationService } from '../../core/infrastructure/services/notifica
     .hint {
       font-size: 14px;
     }
+
+    @media (max-width: 480px) {
+      .browser-notification {
+        left: 20px;
+        right: 20px;
+        max-width: none;
+      }
+    }
   `]
 })
 export class RemindersComponent implements OnInit {
@@ -345,6 +440,8 @@ export class RemindersComponent implements OnInit {
   showDetails = false;
   notificationsEnabled = false;
   minDateTime = '';
+  browserNotification: { title: string; body?: string } | null = null;
+  private notificationTimer: any;
 
   constructor(
     private getRemindersUseCase: GetRemindersUseCase,
@@ -359,6 +456,7 @@ export class RemindersComponent implements OnInit {
   ngOnInit(): void {
     this.loadReminders();
     this.checkNotificationPermission();
+    this.setupBrowserNotificationListener();
   }
 
   get upcomingReminders(): Reminder[] {
@@ -395,13 +493,24 @@ export class RemindersComponent implements OnInit {
   }
 
   toggleComplete(id: string): void {
-    this.completeReminderUseCase.execute(id).subscribe(() => {
-      this.loadReminders();
-    });
+    const reminder = this.reminders.find(r => r.id === id);
+    if (reminder?.isCompleted) {
+      // Si se está des-marcando, re-programar la notificación
+      this.completeReminderUseCase.execute(id).subscribe(() => {
+        this.loadReminders();
+      });
+    } else {
+      // Si se está completando, cancelar notificación programada
+      this.notificationService.cancelScheduledNotification(id);
+      this.completeReminderUseCase.execute(id).subscribe(() => {
+        this.loadReminders();
+      });
+    }
   }
 
   deleteReminder(id: string): void {
     if (confirm('¿Estás seguro de eliminar este recordatorio?')) {
+      this.notificationService.cancelScheduledNotification(id);
       this.deleteReminderUseCase.execute(id).subscribe(() => {
         this.loadReminders();
       });
@@ -412,7 +521,15 @@ export class RemindersComponent implements OnInit {
     const granted = await this.notificationService.requestPermission();
     if (granted) {
       this.notificationsEnabled = true;
-      alert('¡Notificaciones activadas! Recibirás alertas de tus recordatorios.');
+      this.showBrowserNotification(
+        '¡Notificaciones activadas!',
+        'Recibirás alertas de tus recordatorios tanto en el navegador como en el sistema.'
+      );
+    } else {
+      this.showBrowserNotification(
+        'Notificaciones en el navegador',
+        'Recibirás alertas dentro del navegador aunque no hayas dado permisos del sistema.'
+      );
     }
   }
 
@@ -437,6 +554,28 @@ export class RemindersComponent implements OnInit {
         minute: '2-digit'
       });
     }
+  }
+
+  closeBrowserNotification(): void {
+    this.browserNotification = null;
+    if (this.notificationTimer) {
+      clearTimeout(this.notificationTimer);
+    }
+  }
+
+  private showBrowserNotification(title: string, body?: string): void {
+    this.browserNotification = { title, body };
+    
+    // Auto-cerrar después de 8 segundos
+    this.notificationTimer = setTimeout(() => {
+      this.browserNotification = null;
+    }, 8000);
+  }
+
+  private setupBrowserNotificationListener(): void {
+    window.addEventListener('show-notification', ((event: CustomEvent) => {
+      this.showBrowserNotification(event.detail.title, event.detail.body);
+    }) as EventListener);
   }
 
   private resetForm(): void {
