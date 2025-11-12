@@ -1,0 +1,10 @@
+{
+     "name": "Recordatorios App",
+     "short_name": "Recordatorios",
+     "theme_color": "#667eea",
+     "background_color": "#ffffff",
+     "display": "standalone",
+     "scope": "/",
+     "start_url": "/",
+     "icons": []
+   }
