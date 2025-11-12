@@ -36,7 +36,7 @@ export class NotificationService {
       const notification = new Notification(title, {
         icon: '/assets/icon.png',
         badge: '/assets/badge.png',
-        // vibrate: [200, 100, 200],
+        // Wvibrate: [200, 100, 200],
         ...options
       });
 

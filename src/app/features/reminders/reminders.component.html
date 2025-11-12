@@ -1,0 +1,106 @@
+<div class="container">
+      <!-- Notificación en el navegador -->
+      <div class="browser-notification" *ngIf="browserNotification" [@slideDown]>
+        <div class="notification-content">
+          <div class="notification-icon">🔔</div>
+          <div class="notification-text">
+            <h4>{{ browserNotification.title }}</h4>
+            <p *ngIf="browserNotification.body">{{ browserNotification.body }}</p>
+          </div>
+          <button (click)="closeBrowserNotification()" class="btn-close">✕</button>
+        </div>
+      </div>
+
+      <header class="header">
+        <h1>📋 Mis Recordatorios</h1>
+        <button 
+          class="btn-notification" 
+          (click)="enableNotifications()"
+          *ngIf="!notificationsEnabled">
+          🔔 Activar Notificaciones
+        </button>
+      </header>
+
+      <!-- Formulario de creación rápida -->
+      <div class="quick-add">
+        <input 
+          type="text" 
+          [(ngModel)]="newReminder.title"
+          (keyup.enter)="showDetails = true"
+          placeholder="¿Qué quieres recordar?"
+          class="input-title">
+        
+        <div class="details" *ngIf="showDetails">
+          <textarea 
+            [(ngModel)]="newReminder.description"
+            placeholder="Descripción (opcional)"
+            class="input-description"></textarea>
+          
+          <div class="time-picker">
+            <input 
+              type="datetime-local" 
+              [(ngModel)]="newReminder.time"
+              [min]="minDateTime"
+              class="input-time">
+          </div>
+          
+          <div class="actions">
+            <button (click)="cancelAdd()" class="btn-secondary">Cancelar</button>
+            <button (click)="addReminder()" class="btn-primary">Crear Recordatorio</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista de recordatorios -->
+      <div class="reminders-list">
+        <div class="section" *ngIf="upcomingReminders.length > 0">
+          <h2>Próximos</h2>
+          <div 
+            *ngFor="let reminder of upcomingReminders" 
+            class="reminder-card"
+            [class.completed]="reminder.isCompleted">
+            <div class="reminder-header">
+              <input 
+                type="checkbox" 
+                [checked]="reminder.isCompleted"
+                (change)="toggleComplete(reminder.id)"
+                class="checkbox">
+              <h3>{{ reminder.title }}</h3>
+            </div>
+            <p *ngIf="reminder.description" class="description">{{ reminder.description }}</p>
+            <div class="reminder-footer">
+              <span class="time">
+                🕐 {{ formatTime(reminder.scheduledTime) }}
+              </span>
+              <button (click)="deleteReminder(reminder.id)" class="btn-delete">
+                🗑️
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section" *ngIf="completedReminders.length > 0">
+          <h2>Completados</h2>
+          <div 
+            *ngFor="let reminder of completedReminders" 
+            class="reminder-card completed">
+            <div class="reminder-header">
+              <input 
+                type="checkbox" 
+                [checked]="true"
+                (change)="toggleComplete(reminder.id)"
+                class="checkbox">
+              <h3>{{ reminder.title }}</h3>
+            </div>
+            <button (click)="deleteReminder(reminder.id)" class="btn-delete">
+              🗑️
+            </button>
+          </div>
+        </div>
+
+        <div class="empty-state" *ngIf="reminders.length === 0">
+          <p>No tienes recordatorios aún</p>
+          <p class="hint">Crea uno para empezar</p>
+        </div>
+      </div>
+    </div>
